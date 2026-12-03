@@ -1,0 +1,83 @@
+name: p42-agent-registry-and-release-workflow
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: p42
+      POSTGRES_USER: p42
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U p42 -d p42"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  api:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+asyncpg://p42:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/p42
+      AUTH_KEYS: ${AUTH_KEYS:?Set AUTH_KEYS in .env (see .env.example)}
+      FIXTURE_MODE: ${FIXTURE_MODE:-true}
+      CATALOG_FIXTURE_MODE: ${CATALOG_FIXTURE_MODE:-ok}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://tracing:4318
+    ports:
+      - "127.0.0.1:8242:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  ui:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:5242:8080"
+    environment:
+      BACKEND_UPSTREAM: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+  tracing:
+    image: jaegertracing/all-in-one:1.64.0
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "127.0.0.1:16742:16686"
+    restart: unless-stopped
+  api-tests:
+    build:
+      context: ./backend
+      target: test
+    profiles: [test]
+    environment:
+      TEST_DATABASE_URL: postgresql+asyncpg://p42:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@test-db:5432/p42_test
+    depends_on:
+      test-db:
+        condition: service_healthy
+  ui-tests:
+    build:
+      context: ./frontend
+      target: test
+    profiles: [test]
+  test-db:
+    image: postgres:16-alpine
+    profiles: [test]
+    environment:
+      POSTGRES_DB: p42_test
+      POSTGRES_USER: p42
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U p42 -d p42_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+volumes:
+  postgres-data:

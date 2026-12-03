@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:p42:agent-manifest:v1",
+  "title": "Agent manifest v1",
+  "description": "A versioned, reviewable description of one agent release. Unknown fields are refused.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "name", "version", "owner", "description", "capabilities", "tool_scopes", "risk_tier", "human_approval_required", "budget"],
+  "properties": {
+    "schema_version": {"const": "1"},
+    "name": {"type": "string", "pattern": "^[a-z][a-z0-9-]{2,62}$", "description": "Lowercase slug, stable across versions."},
+    "version": {"type": "string", "pattern": "^(0|[1-9][0-9]{0,4})\\.(0|[1-9][0-9]{0,4})\\.(0|[1-9][0-9]{0,4})$", "description": "Semantic version MAJOR.MINOR.PATCH."},
+    "owner": {"type": "string", "pattern": "^team-[a-z0-9-]{2,40}$", "description": "The accountable team."},
+    "description": {"type": "string", "minLength": 10, "maxLength": 280},
+    "capabilities": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]{1,40}$"}
+    },
+    "tool_scopes": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tool", "scope"],
+        "properties": {
+          "tool": {"type": "string", "pattern": "^[a-z][a-z0-9_]{1,40}$"},
+          "scope": {"type": "string", "pattern": "^[a-z]+(\\.[a-z]+)+$", "description": "A named scope. Wildcards are refused by the pattern."}
+        }
+      }
+    },
+    "risk_tier": {"enum": ["low", "medium", "high", "critical"]},
+    "human_approval_required": {"type": "boolean"},
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max_tool_calls", "timeout_seconds"],
+      "properties": {
+        "max_tool_calls": {"type": "integer", "minimum": 1, "maximum": 100},
+        "timeout_seconds": {"type": "integer", "minimum": 1, "maximum": 600}
+      }
+    }
+  }
+}

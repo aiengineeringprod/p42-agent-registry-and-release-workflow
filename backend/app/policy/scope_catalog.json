@@ -1,0 +1,11 @@
+{
+  "description": "Platform scope catalog. A manifest may only name scopes listed here (deny by default). Write scopes carry a risk floor and escalation checks.",
+  "scopes": {
+    "tickets.read": {"write": false, "description": "Read support tickets in the caller's tenant"},
+    "tickets.write": {"write": true, "description": "Change ticket state, such as closing a ticket"},
+    "docs.read": {"write": false, "description": "Read knowledge-base documents"},
+    "db.read": {"write": false, "description": "Read-only query against a reporting replica"},
+    "email.send": {"write": true, "description": "Send an email on behalf of a team"},
+    "web.fetch": {"write": false, "description": "Fetch an allowlisted public URL"}
+  }
+}

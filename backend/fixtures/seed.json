@@ -1,0 +1,198 @@
+{
+  "description": "Demo registry loaded by POST /api/v1/fixtures/seed. Steps run through the normal workflow.",
+  "agents": [
+    {
+      "name": "ticket-triage-agent",
+      "versions": [
+        {
+          "manifest": {
+            "schema_version": "1",
+            "name": "ticket-triage-agent",
+            "version": "1.0.0",
+            "owner": "team-support-ops",
+            "description": "Reads a support ticket and proposes a category and priority for a human to confirm.",
+            "capabilities": [
+              "classify_ticket",
+              "summarise_ticket"
+            ],
+            "tool_scopes": [
+              {
+                "tool": "search_tickets",
+                "scope": "tickets.read"
+              }
+            ],
+            "risk_tier": "low",
+            "human_approval_required": false,
+            "budget": {
+              "max_tool_calls": 5,
+              "timeout_seconds": 30
+            }
+          },
+          "steps": [
+            {
+              "to": "review"
+            },
+            {
+              "to": "approved"
+            },
+            {
+              "to": "published"
+            },
+            {
+              "to": "deprecated",
+              "reason": "Superseded by 1.1.0, which adds ticket closure under human approval."
+            }
+          ]
+        },
+        {
+          "manifest": {
+            "schema_version": "1",
+            "name": "ticket-triage-agent",
+            "version": "1.1.0",
+            "owner": "team-support-ops",
+            "description": "Reads a support ticket and proposes a category and priority for a human to confirm.",
+            "capabilities": [
+              "classify_ticket",
+              "summarise_ticket",
+              "suggest_close"
+            ],
+            "tool_scopes": [
+              {
+                "tool": "search_tickets",
+                "scope": "tickets.read"
+              },
+              {
+                "tool": "close_ticket",
+                "scope": "tickets.write"
+              }
+            ],
+            "risk_tier": "medium",
+            "human_approval_required": true,
+            "budget": {
+              "max_tool_calls": 8,
+              "timeout_seconds": 45
+            }
+          },
+          "steps": [
+            {
+              "to": "review"
+            },
+            {
+              "to": "approved"
+            },
+            {
+              "to": "published"
+            }
+          ]
+        },
+        {
+          "manifest": {
+            "schema_version": "1",
+            "name": "ticket-triage-agent",
+            "version": "1.2.0",
+            "owner": "team-support-ops",
+            "description": "Reads a support ticket and proposes a category and priority for a human to confirm.",
+            "capabilities": [
+              "classify_ticket",
+              "summarise_ticket",
+              "suggest_close",
+              "draft_reply"
+            ],
+            "tool_scopes": [
+              {
+                "tool": "search_tickets",
+                "scope": "tickets.read"
+              },
+              {
+                "tool": "close_ticket",
+                "scope": "tickets.write"
+              }
+            ],
+            "risk_tier": "medium",
+            "human_approval_required": true,
+            "budget": {
+              "max_tool_calls": 8,
+              "timeout_seconds": 45
+            }
+          },
+          "steps": [
+            {
+              "to": "review"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "docs-summarizer",
+      "versions": [
+        {
+          "manifest": {
+            "schema_version": "1",
+            "name": "docs-summarizer",
+            "version": "1.0.0",
+            "owner": "team-knowledge",
+            "description": "Summarises an approved internal document for the requesting employee.",
+            "capabilities": [
+              "summarise_document"
+            ],
+            "tool_scopes": [
+              {
+                "tool": "fetch_document",
+                "scope": "docs.read"
+              }
+            ],
+            "risk_tier": "low",
+            "human_approval_required": false,
+            "budget": {
+              "max_tool_calls": 3,
+              "timeout_seconds": 20
+            }
+          },
+          "steps": [
+            {
+              "to": "review"
+            },
+            {
+              "to": "approved"
+            },
+            {
+              "to": "published"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "invoice-reconciler",
+      "versions": [
+        {
+          "manifest": {
+            "schema_version": "1",
+            "name": "invoice-reconciler",
+            "version": "0.1.0",
+            "owner": "team-finance-ops",
+            "description": "Matches supplier invoices to purchase orders and lists the mismatches.",
+            "capabilities": [
+              "match_invoice",
+              "list_mismatches"
+            ],
+            "tool_scopes": [
+              {
+                "tool": "query_ledger",
+                "scope": "db.read"
+              }
+            ],
+            "risk_tier": "low",
+            "human_approval_required": false,
+            "budget": {
+              "max_tool_calls": 4,
+              "timeout_seconds": 30
+            }
+          },
+          "steps": []
+        }
+      ]
+    }
+  ]
+}
