@@ -5,6 +5,7 @@ import ApiExplorer from "./ApiExplorer";
 import Knowledge from "./Knowledge";
 import ManifestDiff from "./ManifestDiff";
 import Quiz from "./Quiz";
+import BookLink from "./BookLink";
 import Registry from "./Registry";
 import ReleasePipeline from "./ReleasePipeline";
 import type { MeView } from "./types";
@@ -15,7 +16,7 @@ export interface Selection {
 }
 
 const workspacePages = ["Registry", "Release Pipeline", "Manifest Diff"];
-const knowledgePages = ["About this Project", "Code Explained", "Tools & Frameworks", "Term Glossary", "API Explorer"];
+const knowledgePages = ["About this Project", "From the Book", "Code Explained", "Tools & Frameworks", "Term Glossary", "API Explorer"];
 const pageIcons: Record<string, typeof Info> = {
   Registry: Database, "Release Pipeline": Workflow, "Manifest Diff": GitCompare,
   "About this Project": Info, "Code Explained": Code2, "Tools & Frameworks": Layers,
@@ -117,7 +118,8 @@ export default function App() {
             <Knowledge page={page} apiKey={apiKey} />
           )}
           {page === "API Explorer" && <ApiExplorer />}
-          {page === "Check My Understanding" && <Quiz />}
+          {page === "From the Book" && <BookLink />}
+        {page === "Check My Understanding" && <Quiz />}
         </main>
         <footer>
           <span>P42 Agent Registry and Release Workflow</span>
