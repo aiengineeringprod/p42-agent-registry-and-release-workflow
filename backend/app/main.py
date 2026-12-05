@@ -25,6 +25,7 @@ from .catalog import FixtureCatalog
 from .config import CONTRACT_VERSION, POLICY_VERSION, SERVICE_NAME, SERVICE_VERSION, Settings
 from .context import current_request_id, set_purpose, set_request_id
 from .contracts import (
+    ActiveReleaseView,
     AgentSummary,
     AuditEvent,
     DiffResponse,
@@ -34,6 +35,8 @@ from .contracts import (
     HealthStatus,
     MeView,
     Principal,
+    ReleaseEventView,
+    RollbackRequest,
     SeedResult,
     TransitionRequest,
     TransitionResult,
@@ -85,6 +88,7 @@ CODE_MODULES = {
     "canonical_hash": "manifest/canonical.py",
     "manifest_diff": "manifest/diff.py",
     "service": "service.py",
+    "releases": "releases.py",
     "resilience": "resilience.py",
     "catalog": "catalog.py",
     "db": "db.py",
@@ -296,6 +300,32 @@ def create_app(settings: Settings | None = None, catalog: FixtureCatalog | None 
         return await service.diff(principal, name, base, target)
 
     # ---------------------------------------------------------------- release workflow
+
+    @app.get("/api/v1/registry/agents/{name}/active-release", response_model=ActiveReleaseView,
+             tags=["Release workflow"], summary="Read the durable active release and revision",
+             description="Publication selects a version; deprecating the active version clears it. No legacy backfill.",
+             responses=ERROR_DOCS)
+    async def active_release(name: NameParam, principal: Caller) -> ActiveReleaseView:
+        return await service.releases.get(principal, name)
+
+    @app.get("/api/v1/registry/agents/{name}/release-events", response_model=list[ReleaseEventView],
+             tags=["Audit"], summary="Newest 100 active-release changes and refused rollback attempts",
+             responses=ERROR_DOCS)
+    async def release_events(name: NameParam, principal: Caller) -> list[ReleaseEventView]:
+        return await service.releases.events(principal, name)
+
+    @app.post("/api/v1/registry/agents/{name}/rollback", response_model=ActiveReleaseView,
+              tags=["Release workflow"], summary="Rollback the active pointer to an earlier approved published version",
+              description="Operator only. Requires Idempotency-Key, reason, expected active version and revision. "
+              "Target must still be published, unchanged and registered with its approved hash. Pointer, audit and "
+              "replay result commit atomically. Version lifecycle and manifests are not rewritten. Fixture catalog "
+              "selection only: this does not roll back an Azure deployment.",
+              responses=ERROR_DOCS)
+    async def rollback(name: NameParam, body: RollbackRequest, principal: Caller,
+                       idempotency_key: IdemKey) -> ActiveReleaseView:
+        if idempotency_key is None:
+            raise DomainError(422, "validation_error", "Idempotency-Key is required.")
+        return await service.releases.rollback(principal, name, body, idempotency_key)
 
     @app.get("/api/v1/registry/agents/{name}/versions/{version}/gates", response_model=GateDryRun,
              tags=["Release workflow"], summary="Dry-run the gates for every legal next transition",

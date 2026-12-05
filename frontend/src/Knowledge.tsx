@@ -6,7 +6,7 @@ import { glossary, tools } from "./knowledge-data";
 export const sourceModules = [
   "lifecycle", "lifecycle_types", "gate_approve", "gate_publish", "gate_four_eyes", "gate_hash",
   "rules_engine", "rule_version", "rule_escalation", "manifest_schema", "canonical_hash", "manifest_diff",
-  "service", "resilience", "catalog", "db", "main",
+  "service", "releases", "resilience", "catalog", "db", "main",
 ] as const;
 
 const moduleCaptions: Record<string, string> = {
@@ -23,6 +23,7 @@ const moduleCaptions: Record<string, string> = {
   canonical_hash: "Canonical JSON and SHA-256. Key order and whitespace cannot change the digest; list order can.",
   manifest_diff: "Field-level diff. Lists compare as collections, and a pure reorder is reported on its own.",
   service: "Owns tenancy, authorization at the point of change, idempotency, gates, the publish side effect and audit.",
+  releases: "Active release selection, atomic publish/deprecation updates, operator rollback, revision checks and immutable target hashes.",
   resilience: "Deadlines, bounded read retries, and a single write attempt that turns a timeout into an unknown outcome.",
   catalog: "The fixture runtime catalog. Its fixture modes simulate a lost acknowledgement and a flaky read.",
   db: "Tables for versions, transition events, idempotency records and catalog rows. Every row carries tenant_id.",

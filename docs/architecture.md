@@ -6,12 +6,13 @@
 |---|---|---|
 | API (FastAPI) | Routes, API-key identity, error envelope, operations endpoints | `backend/app/main.py` |
 | Service | Lifecycle, gates, idempotency, audit, tenant scope; authorization at the point of change | `backend/app/service.py` |
+| Release manager | Active pointer, revision-checked rollback, selection audit and common per-agent transaction lock | `backend/app/releases.py` |
 | State machine | Five states, five legal transitions, role per transition | `backend/app/lifecycle/` |
 | Validation | JSON Schema v1 plus ten rules, one module each | `backend/app/validation/`, `backend/app/schemas/` |
 | Manifest tools | Canonical SHA-256, semantic versions, field-level diff | `backend/app/manifest/` |
 | Catalog | Fixture runtime catalog that receives published versions | `backend/app/catalog.py` |
 | Resilience | Deadlines, bounded read retries, single write attempt, unknown outcome | `backend/app/resilience.py` |
-| Persistence | Versions, transition events, idempotency records, catalog rows (all with `tenant_id`) | `backend/app/db.py` |
+| Persistence | Versions, transition events, idempotency records, catalog rows, active releases and release events (all tenant-scoped) | `backend/app/db.py` |
 | UI | Registry, Release Pipeline, Manifest Diff, Knowledge Base, Check My Understanding | `frontend/src/` |
 
 ## Request path for a transition
@@ -26,7 +27,8 @@
 6. **Side effect (publish only).** One catalog registration with a deadline. A timeout is `502 unknown_remote_outcome`;
    the state stays `approved`, the attempt is audited, and nothing is retried silently.
 7. **Commit.** The row is locked (`SELECT ... FOR UPDATE`), the state is re-checked, the state change, the audit event
-   and the idempotency record are written in one transaction.
+   and the idempotency record are written in one transaction. Publication and deprecation also acquire the
+   release manager's per-tenant/agent advisory lock before locking the version row.
 
 Gate evaluation and the catalog call happen outside the write transaction, so no database transaction is held open
 during a network call. The commit re-checks the state under the row lock, so a concurrent change yields
@@ -39,8 +41,34 @@ during a network call. The commit re-checks the state under the row lock, so a c
 | draft -> review (submit) | author | all ten rules | none |
 | review -> draft (return) | reviewer | reason present | none |
 | review -> approved (approve) | reviewer | all ten rules, four-eyes | records approved hash |
-| approved -> published (publish) | operator | schema, version order, hash unchanged | catalog registration, once |
-| published -> deprecated | operator | reason present | none |
+| approved -> published (publish) | operator | schema, version order, hash unchanged | catalog registration, once; atomic active-pointer selection |
+| published -> deprecated | operator | reason present | clears selection if active; preserves/increments pointer revision |
+
+## Active-release rollback
+
+The active release is a separate `(tenant, agent)` pointer, not a reversed lifecycle
+transition. `GET /api/v1/registry/agents/{name}/active-release` returns its version,
+manifest hash and revision; an existing agent without a pointer returns null
+version/hash and revision 0. `release-events` exposes the separate selection history.
+
+Operator-only `POST /api/v1/registry/agents/{name}/rollback` requires an
+`Idempotency-Key`, inspected active version/revision, earlier target version and
+explicit reason. Under the same transaction lock used by publication/deprecation,
+the manager locks the target and validates its published state, publication and
+approval metadata, and canonical/stored/approved/catalog hash equality.
+
+Pointer selection, the audit row with both previous/target hashes and the
+caller-bound replay result commit atomically. Stale revisions prevent ABA changes;
+identical concurrent requests return the original replay result. Refused domain
+attempts are recorded separately without changing selection. Replayed responses
+describe the original operation; GET active-release is authoritative for current
+selection.
+
+Rollback does not alter manifest content, approval, publication state or catalog
+registration. Unpublished/deprecated targets are refused. The fixture pointer does
+not redirect external traffic or roll back Azure infrastructure. Fresh Compose
+databases include the additive tables; legacy published rows are not backfilled
+and existing-volume upgrades remain unverified.
 
 ## Validation rules
 
@@ -82,6 +110,8 @@ Assets: the approved manifest content, the release state, the audit trail, tenan
   `p42_catalog_read_retries`, `p42_unknown_outcomes{operation}`, `p42_idempotent_replays`, `p42_http_requests{route,status}`.
   Labels never carry manifest content or caller identities.
 - **Audit:** `GET /api/v1/audit/events` (newest first, optional agent filter), each row with its request ID and purpose.
+  Release selections have their own tenant-scoped `GET /api/v1/registry/agents/{name}/release-events`
+  history, including previous/target versions, both hashes, revision, actor and reason.
 - **Logs:** no request or manifest bodies are logged. Keys never appear in responses or audit rows.
 
 ## Error taxonomy
@@ -91,9 +121,10 @@ Assets: the approved manifest content, the release state, the audit trail, tenan
 | authentication_required | 401 | Missing or unknown key |
 | forbidden_role | 403 | Role cannot make this transition or create this resource |
 | not_found | 404 | Nothing in this tenant (also used for other tenants' data) |
-| illegal_transition, version_conflict, idempotency_key_reused, state_changed, catalog_hash_mismatch | 409 | Conflict with current state or an earlier request |
+| illegal_transition, version_conflict, idempotency_key_reused, state_changed, catalog_hash_mismatch, active_release_changed | 409 | Conflict with current state or an earlier request |
 | validation_error | 422 | Contract or draft validation failed; checks listed |
 | gate_failed | 422 | A gate check refused the transition; checks listed |
+| invalid_rollback_target | 422 | Target is not an earlier approved, published, unchanged and registered release |
 | unknown_remote_outcome | 502 | A write may have landed; reconcile by reading the version |
 
 ## Deferred

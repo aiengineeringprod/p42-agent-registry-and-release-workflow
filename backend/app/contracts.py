@@ -182,3 +182,43 @@ class MeView(BaseModel):
     caller_id: str
     role: str
     may: list[str] = Field(description="Lifecycle transitions this role may request")
+
+
+class RollbackRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid", str_strip_whitespace=True,
+        json_schema_extra={"examples": [{
+            "target_version": "1.0.0", "expected_active_version": "1.1.0",
+            "expected_revision": 2, "reason": "Contain release regression",
+        }]},
+    )
+    target_version: str = Field(pattern=r"^(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})$")
+    expected_active_version: str = Field(pattern=r"^(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})$")
+    expected_revision: int = Field(ge=1, strict=True)
+    reason: str = Field(min_length=5, max_length=500)
+
+
+class ActiveReleaseView(BaseModel):
+    agent: str
+    version: str | None
+    manifest_hash: str | None
+    revision: int
+    updated_at: str | None
+
+
+class ReleaseEventView(BaseModel):
+    id: int
+    agent: str
+    operation: str
+    outcome: str
+    from_version: str | None
+    to_version: str | None
+    revision: int
+    manifest_hash: str | None
+    from_manifest_hash: str | None
+    actor: str
+    role: str
+    reason: str | None
+    request_id: str
+    purpose: str
+    at: str

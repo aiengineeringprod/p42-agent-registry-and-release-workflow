@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, Play, XCircle } from "lucide-react";
 import { apiFetch, ApiFailure, newIdempotencyKey } from "./api";
+import ActiveRelease from "./ActiveRelease";
 import { canApply, errorHeadline, needsReason, pipelineSteps, shortHash, STATES, summarizeChecks } from "./logic";
 import { usePrefersReducedMotion } from "./usePrefersReducedMotion";
 import type { AgentSummary, CheckView, MeView, NextTransition, TransitionResult, VersionDetail, VersionSummary } from "./types";
@@ -183,6 +184,8 @@ export default function ReleasePipeline({ apiKey, me, selection, onSelect }: Pro
 
       {detail && (
         <>
+          {selection && <ActiveRelease agent={selection.agent} apiKey={apiKey} role={me.role}
+            versions={versions} refresh={refresh} onChanged={() => setRefresh((value) => value + 1)} />}
           <PipelineTrack state={detail.state} lastRefusal={lastOutcome !== "applied"} />
           {banner && (
             <div className={`result-banner ${banner.tone === "ok" ? "ok" : "bad"}`} role="status">

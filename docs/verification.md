@@ -1,5 +1,61 @@
 # Verification
 
+## Current fixture Compose evidence: audited rollback
+
+Run date: 2026-12-05. Isolated namespace: `ci-p42-e104ddc246e9`.
+Source SHA-256: `cc36de5bcff5856af22e86f96171b0acbe9d4fa2a2de2038087212c8dfc4526b`.
+The source fingerprint matched before and after the run. This was a working-tree
+fixture run, not a clean checkout, hosted Actions run or independent acceptance.
+
+| Check | Result |
+|---|---|
+| Compose configuration, image builds and readiness | passed |
+| Backend pytest | **193 passed** |
+| Frontend Vitest and test-profile build/type check | **22 passed** |
+| HTTP, actual OpenAPI and Swagger | passed; **20 paths** |
+| Playwright, including authorized two-version rollback | **5 passed** |
+| Complete backend `ruff check app tests` | passed |
+| Owned Compose stack and volume cleanup | passed |
+
+Repeat from the project folder:
+
+```bash
+python3 .github/scripts/compose_ci.py --project-id p42 --browser
+```
+
+The portfolio campaign retains [JSON evidence and redacted logs](../../../quality/ci-checks/p42-audited-rollback/results.json).
+The [current OpenAPI snapshot](../api/openapi.json) was exported from the tested API
+image. The [working rollback screenshot](screenshots/active-release-rollback.png)
+shows version 1.0.0 active at revision 3 while version 1.1.0 remains published.
+The original 13 screenshots below remain historical native evidence.
+
+Focused rollback tests establish:
+
+- Successful selection records both previous/target versions and manifest hashes,
+  actor, reason and request ID without rewriting version records or approval.
+- Concurrent identical requests replay one committed selection; a changed body
+  with the same key conflicts.
+- An earlier approved-but-unpublished target is refused with the active pointer
+  unchanged. Deprecated targets and stale revisions are also refused.
+- Revision checks reject an old request even after the same version becomes
+  active again; deprecating the active version clears its selection and increments
+  the revision.
+- Tenant isolation, operator authorization, required idempotency header and
+  strict request validation are enforced.
+
+The active pointer and release audit use PostgreSQL transactions, with a common
+per-tenant/agent lock across publication, deprecation and rollback. This selects
+only the durable fixture-catalog release: no external traffic switch or Azure
+deployment rollback is performed. Existing published rows are not guessed to be
+active; no legacy backfill or existing-volume migration was verified.
+
+Still unverified: clean-checkout execution, hosted Actions, live Azure deployment,
+external runtime/catalog integration, collector trace queries, load thresholds,
+process-kill recovery, existing-volume upgrades and independent production sign-off.
+This project has no model or embedding calls.
+
+## Historical native evidence
+
 Date of run: 2026-12-03. Environment: macOS (Darwin 27.2), Python 3.14 venv for the backend, Node 26 for the frontend,
 PostgreSQL 17 (Homebrew) on 127.0.0.1:55466 for the database tests and the live API. Docker did not respond.
 
@@ -64,7 +120,7 @@ colon-free scratch folder, `node_modules` was cloned into it, and Vitest ran the
 | Check My Understanding: at least 7 questions in at least 4 tracks | 4 tracks x 7 questions; `knowledge-data.test.ts` and `Quiz.test.tsx` |
 | Injected-text refusal and adversarial input | `test_instruction_like_text_is_refused_at_submission`; `test_malformed_or_oversized_bodies_are_validation_errors`; `test_path_traversal_and_bad_idempotency_keys_are_refused` |
 
-## Not verified
+## Not verified during the historical native run
 
 - **Docker Compose:** not run. Docker did not respond to `docker info` within 15 seconds, and the instruction was not to restart it. `compose.yaml` parses as YAML and names the services and ports, but has not been built or started.
 - **Live Azure:** not reachable from this environment. Azure OpenAI, Container Apps, PostgreSQL Flexible Server and managed identity are not exercised. `deploy/azure/main.bicep` has not been built or deployed.

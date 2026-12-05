@@ -42,6 +42,7 @@ from .lifecycle.types import TransitionContext
 from .manifest.canonical import manifest_hash
 from .manifest.diff import diff_manifests
 from .manifest.semver import safe_parse
+from .releases import ReleaseManager
 from .resilience import DependencyTimeout, UnknownRemoteOutcome, read_with_retries, write_once
 from .validation.engine import run_rules
 from .validation.types import CheckResult, RuleContext
@@ -94,6 +95,7 @@ class RegistryService:
         self._sm = sessionmaker
         self._catalog = catalog
         self._settings = settings
+        self.releases = ReleaseManager(sessionmaker)
 
     # ------------------------------------------------------------------ queries
 
@@ -294,6 +296,8 @@ class RegistryService:
             ).model_dump(mode="json")
             now = utcnow()
             async with self._sm() as session, session.begin():
+                if to_state in {"published", "deprecated"}:
+                    await self.releases.lock(session, tenant, name)
                 locked = await self._row(session, tenant, name, version, for_update=True)
                 if locked.state != from_state:
                     raise DomainError(409, "state_changed", "The version changed while this request ran; read it again")
@@ -303,9 +307,15 @@ class RegistryService:
                     locked.approved_by = principal.caller_id
                     locked.approved_hash = tctx.current_hash
                 if to_state == "published":
+                    if not (
+                        manifest_hash(locked.manifest) == locked.manifest_hash == locked.approved_hash == tctx.current_hash
+                    ):
+                        raise DomainError(409, "state_changed", "The approved manifest changed before activation.")
                     locked.published_at = now
+                    await self.releases.select(session, principal, locked, "activate", reason)
                 if to_state == "deprecated":
                     locked.deprecated_reason = reason
+                    await self.releases.select(session, principal, locked, "deactivate", reason)
                 session.add(self._event(principal, name, version, from_state, to_state, "applied",
                                         checks, reason))
                 if idem_key:

@@ -16,9 +16,8 @@ curl -s http://127.0.0.1:8242/health/ready
   or `curl -X POST -H "X-API-Key: $OPERATOR_KEY" http://127.0.0.1:8242/api/v1/fixtures/seed`
 - Tests in containers: `docker compose --profile test run --rm api-tests` and `docker compose --profile test run --rm ui-tests`
 
-> **Status of this build:** the Docker engine did not respond during the build (`docker info` timed out), so
-> `docker compose config` and `docker compose up --build` were **not run**. The Compose file parses as YAML and
-> the same code was verified natively. See `docs/verification.md`.
+> The original native build could not use Docker. New fixture container evidence is tracked separately in
+> [verification](docs/verification.md); reproduce it with the portable Compose verifier below.
 
 ## What it does
 
@@ -33,6 +32,33 @@ draft -> review -> approved -> published -> deprecated
 Every move is checked by **gates** in code. Failed gates return `422 gate_failed` with each check's result.
 Illegal moves return `409`, wrong roles return `403`, and every attempt, applied or refused, lands in the audit trail.
 Approval records the manifest's canonical SHA-256 hash, so publishing refuses any manifest edited after approval.
+
+### Audited active-release rollback
+
+Publication now selects a durable, tenant-scoped active pointer; deprecating its selected version clears
+the pointer without automatically choosing a fallback. The Release Pipeline shows the active version,
+revision, rollback controls and separate release-selection history.
+
+| Operation | Contract |
+| --- | --- |
+| `GET /api/v1/registry/agents/{name}/active-release` | Version/hash, monotonic revision and update time |
+| `GET /api/v1/registry/agents/{name}/release-events` | Newest 100 tenant-scoped selection changes/refusals |
+| `POST /api/v1/registry/agents/{name}/rollback` | Operator-only; required Idempotency-Key, target_version, expected_active_version, expected_revision and a 5-500 character reason |
+
+Rollback requires an earlier version that remains **published**, has a recorded approval and publication,
+and matches its canonical, approved and fixture-catalog hashes. Deprecated and never-published versions
+are not eligible. It changes only the active pointer: neither version's manifest or lifecycle history is
+rewritten. An agent-scoped PostgreSQL transaction lock serializes publish, deprecation and rollback;
+the pointer, applied audit record and replay result commit atomically. Stale revisions conflict, including
+ABA cases. Identical concurrent retries replay one result; changed-body key reuse conflicts.
+
+This selects the durable **local fixture catalog**, not an Azure deployment or an external traffic router.
+Existing published rows are not guessed/backfilled into active selections; legacy databases need a deliberate
+migration plan. A future publication initializes their pointer.
+
+```bash
+python3 .github/scripts/compose_ci.py --project-id p42 --browser
+```
 
 ## Screenshots
 
@@ -55,6 +81,8 @@ Approval records the manifest's canonical SHA-256 hash, so publishing refuses an
 
 The screenshots were taken from a native run (Vite preview on 5242, API on 8242, PostgreSQL 17 on 55466), not from
 Compose. They are captured by `frontend/scripts/screenshots.mjs`.
+
+![Working fixture Compose active-release rollback](docs/screenshots/active-release-rollback.png)
 
 ## Architecture
 
@@ -148,7 +176,7 @@ Unit tests (134) run without a database.
 - The runtime catalog is a **fixture** (rows in the registry database). No live catalog or deployment target is wired in.
 - **Azure is not verified.** The Bicep template is a reference; no Azure OpenAI, Container Apps or managed-identity
   behaviour has been exercised. Live Azure was not reachable.
-- **Docker Compose was not run** in this build (Docker did not respond). Everything was verified natively.
+- The original native build did not run Compose; see [verification](docs/verification.md) for newer container evidence.
 - Rate limiting, TLS termination, and an external identity provider (OIDC/JWT) are **not** implemented. Keys are
   static, configured per deployment.
 - The manifest `budget` is validated against risk ceilings but is not enforced at runtime (there is no agent runtime here).

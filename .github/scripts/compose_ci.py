@@ -79,6 +79,13 @@ def browser_environment(config: dict, project_id: str, base_url: str, screenshot
             env[f"{prefix}_STEWARD_KEY"] = key
         if role == "reader":
             env[f"{prefix}_READER_KEY"] = key
+    operators = [identity for identity in identities.values() if identity.get('role') == 'operator']
+    if not operators:
+        raise ValueError('P42 browser scenarios require an operator principal')
+    tenant = operators[0]['tenant_id']
+    for key, identity in identities.items():
+        if identity.get('tenant_id') == tenant and identity.get('role') in {'operator', 'author', 'reviewer', 'reader'}:
+            env[f"{prefix}_{identity['role'].upper()}_KEY"] = key
     return env
 
 

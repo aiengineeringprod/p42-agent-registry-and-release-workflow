@@ -52,7 +52,8 @@ async def reset_database(url: str) -> None:
     engine = create_async_engine(url)
     async with engine.begin() as conn:
         await conn.execute(sqlalchemy.text(
-            "DROP TABLE IF EXISTS transition_events, idempotency_records, catalog_entries, agent_versions CASCADE"
+            "DROP TABLE IF EXISTS release_events, active_releases, transition_events, "
+            "idempotency_records, catalog_entries, agent_versions CASCADE"
         ))
     await engine.dispose()
 

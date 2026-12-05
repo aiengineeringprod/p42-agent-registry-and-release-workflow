@@ -53,3 +53,31 @@ CREATE TABLE IF NOT EXISTS catalog_entries (
   registered_at TIMESTAMPTZ NOT NULL,
   PRIMARY KEY (tenant_id, agent_name, version)
 );
+CREATE TABLE IF NOT EXISTS active_releases (
+  tenant_id VARCHAR(64) NOT NULL,
+  agent_name VARCHAR(64) NOT NULL,
+  version VARCHAR(32),
+  manifest_hash VARCHAR(64),
+  revision INTEGER NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (tenant_id, agent_name)
+);
+CREATE TABLE IF NOT EXISTS release_events (
+  id SERIAL PRIMARY KEY,
+  tenant_id VARCHAR(64) NOT NULL,
+  agent_name VARCHAR(64) NOT NULL,
+  operation VARCHAR(16) NOT NULL,
+  outcome VARCHAR(32) NOT NULL,
+  from_version VARCHAR(32),
+  to_version VARCHAR(32),
+  revision INTEGER NOT NULL,
+  manifest_hash VARCHAR(64),
+  from_manifest_hash VARCHAR(64),
+  actor VARCHAR(64) NOT NULL,
+  role VARCHAR(16) NOT NULL,
+  reason TEXT,
+  request_id VARCHAR(64) NOT NULL,
+  purpose VARCHAR(120) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_release_events_tenant_id ON release_events (tenant_id);
